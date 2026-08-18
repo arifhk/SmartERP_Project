@@ -27,7 +27,11 @@
             <h1 class="text-xl font-bold text-gray-700">নতুন স্টক ট্রান্সফার / ডেসপ্যাচ</h1>
         </div>
         <div class="flex items-center space-x-3 text-sm">
-            <span class="bg-blue-100 text-blue-700 font-semibold px-3 py-1 rounded-full"><i class="fa-solid fa-user-shield mr-1"></i> এডমিন প্যানেল</span>
+            <!-- হিস্ট্রি পেজে যাওয়ার বাটন যুক্ত করা হলো -->
+            <a href="dispatch-history.html" class="bg-indigo-100 text-indigo-700 font-semibold px-4 py-1.5 rounded-full hover:bg-indigo-200 transition">
+                <i class="fa-solid fa-clock-rotate-left mr-1"></i> হিস্ট্রি দেখুন
+            </a>
+            <span class="bg-blue-100 text-blue-700 font-semibold px-3 py-1.5 rounded-full"><i class="fa-solid fa-user-shield mr-1"></i> এডমিন প্যানেল</span>
         </div>
     </header>
 
@@ -156,7 +160,6 @@
     <script>
         let parsedChallanData = null;
 
-        // তারিখ ফরম্যাট কনভার্ট করার ফাংশন (যেমন: 17-Aug-2026 থেকে 2026-08-17)
         function formatHTMLDate(dateStr) {
             const months = {Jan:'01',Feb:'02',Mar:'03',Apr:'04',May:'05',Jun:'06',Jul:'07',Aug:'08',Sep:'09',Oct:'10',Nov:'11',Dec:'12'};
             let parts = dateStr.split('-');
@@ -166,7 +169,6 @@
             return '';
         }
 
-        // রিয়েল ফাইল আপলোড ও ডুপ্লিকেট চেকিং
         async function handleRealFileUpload(event) {
             const file = event.target.files[0];
             if (!file) return;
@@ -176,11 +178,10 @@
             formData.append('challanFile', file);
 
             try {
-                const response = await fetch('http://localhost:3000/api/upload-pdf', { method: 'POST', body: formData });
+                const response = await fetch('/api/upload-pdf', { method: 'POST', body: formData });
                 const result = await response.json();
 
                 if (result.success) {
-                    // ডুপ্লিকেট চেক (লোকাল স্টোরেজ থেকে চেক করবে চালানটি আগে সেভ হয়েছে কিনা)
                     let savedChallans = JSON.parse(localStorage.getItem('saved_challans')) || [];
                     if (savedChallans.includes(result.data.challanNo)) {
                         alert(`❌ ডুপ্লিকেট অ্যালার্ট: '${result.data.challanNo}' চালানটি আগেই সেভ করা হয়েছে! সিস্টেম এটি আর গ্রহণ করবে না।`);
@@ -232,11 +233,9 @@
             document.getElementById('preview-modal-overlay').classList.add('hidden');
         }
 
-        // মডাল থেকে কার্টে যোগ করলে ফর্ম অটো-ফিলাপ হবে
         function modifyChallan() {
             closePreview();
             
-            // বামদিকের ফর্ম অটো-ফিলাপ
             document.getElementById('ref-no').value = parsedChallanData.challanNo;
             document.getElementById('challan-date').value = formatHTMLDate(parsedChallanData.challanDate);
             
@@ -244,7 +243,6 @@
             let newOption = new Option(parsedChallanData.shopName, parsedChallanData.shopName, true, true);
             shopSelect.add(newOption);
 
-            // ডানদিকের কার্ট টেবিল আপডেট
             document.getElementById('empty-state').classList.add('hidden');
             document.getElementById('staged-table').classList.remove('hidden');
             document.getElementById('item-count').innerText = `${parsedChallanData.products.length} টি আইটেম`;
@@ -271,7 +269,7 @@
             document.getElementById('total-staged-qty').innerText = `${totalStagedQty} পিস`;
         }
 
-        // ফাইনাল সেভ বাটন (ডুপ্লিকেট প্রটেকশনসহ)
+        // সম্পূর্ণ ডেটা সেভ করার ফাংশন
         function saveChallanToDatabase() {
             if (!parsedChallanData) {
                 alert("সেভ করার মতো কোনো ডেটা নেই! আগে পিডিএফ আপলোড করুন।");
@@ -279,24 +277,26 @@
             }
 
             let savedChallans = JSON.parse(localStorage.getItem('saved_challans')) || [];
+            let challanDetailsList = JSON.parse(localStorage.getItem('challan_details_list')) || [];
             
-            // সেভ করার সময়ও ডুপ্লিকেট চেক করবে
             if (savedChallans.includes(parsedChallanData.challanNo)) {
                 alert(`❌ এই চালানটি (${parsedChallanData.challanNo}) ইতিমধ্যেই সেভ করা আছে!`);
                 return;
             }
 
-            // লোকাল স্টোরেজে সেভ করা হলো
+            // ডুপ্লিকেট চেকের জন্য চালান নাম্বার সেভ
             savedChallans.push(parsedChallanData.challanNo);
             localStorage.setItem('saved_challans', JSON.stringify(savedChallans));
 
-            alert(`✅ সফলভাবে চালান '${parsedChallanData.challanNo}' সেভ করা হয়েছে এবং সিস্টেমে রেকর্ড হয়েছে!`);
+            // হিস্ট্রি পেজে দেখানোর জন্য সম্পূর্ণ ডেটা সেভ
+            challanDetailsList.push(parsedChallanData);
+            localStorage.setItem('challan_details_list', JSON.stringify(challanDetailsList));
+
+            alert(`✅ সফলভাবে চালান '${parsedChallanData.challanNo}' সেভ করা হয়েছে এবং হিস্ট্রিতে রেকর্ড হয়েছে!`);
             
-            // সব ক্লিয়ার করে স্ক্রিন ফ্রেশ করা
             clearAllUI();
         }
 
-        // স্ক্রিন ক্লিয়ার করার ফাংশন
         function clearAllUI() {
             parsedChallanData = null;
             document.getElementById('ref-no').value = '';
